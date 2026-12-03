@@ -2,7 +2,29 @@ NetworkCrashGuards = NetworkCrashGuards or { notified = {} }
 -- The BLT log is overwritten on restart, so reports also go to a file of our own.
 NetworkCrashGuards.log_path = NetworkCrashGuards.log_path or (ModPath .. "logs/guards.log")
 
+-- The log is started over (previous one kept as guards.old.log) once it passes this size.
+NetworkCrashGuards.max_log_bytes = NetworkCrashGuards.max_log_bytes or 256 * 1024
+
+local function rotate_log()
+	local path = NetworkCrashGuards.log_path
+	local file = io.open(path, "r")
+	if not file then
+		return
+	end
+	local size = file:seek("end")
+	file:close()
+	if size and size > NetworkCrashGuards.max_log_bytes then
+		local old = path:gsub("%.log$", ".old.log")
+		os.remove(old)
+		os.rename(path, old)
+	end
+end
+
 function NetworkCrashGuards.append_log(line)
+	if not NetworkCrashGuards.log_checked then
+		NetworkCrashGuards.log_checked = true
+		pcall(rotate_log)
+	end
 	local file = io.open(NetworkCrashGuards.log_path, "a")
 	if file then
 		file:write(os.date("%Y-%m-%d %H:%M:%S  ") .. line .. "\n")

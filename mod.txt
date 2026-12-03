@@ -1,8 +1,8 @@
 {
 	"name" : "Network Crash Guards",
-	"description" : "Drops malformed network messages from other players that would otherwise crash the game: sync_shotgun_push on units without a get_action movement method, sync_outfit strings with unknown mask or weapon ids, and sync_teammate_progress with unknown interaction or equipment ids. Also detects teammates the host introduced before replying to the join, which leaves them with no connection and the loading screen stuck forever (repair is opt-in). Also stops a stale server-list refresh from crashing the game when a lobby search finishes while no menu is open, and a drill or timer being unjammed before it ever started on our side (after a drop-in). Also handles join refusals (game started, lobby full...) that vanilla ignores, which left the game stuck in the host's lobby with every other join failing until the link timed out. Shows why joining a lobby failed (full, closed, still in your previous lobby, or the error code) instead of only \"Failed joining game\"; when you are still in your previous lobby, \"Join when it closes\" retries quietly and joins as soon as Epic releases it. Lobbies that list your own account as host (an Epic glitch that always times out after 20 s) are left at once. Also stops leaving a game from crashing when the host never sent our join reply (our peer id stays 0 and the loot screen has no panel for it). Ignores game settings changes (heist, difficulty) sent by anyone but the host, including BeardLib's custom-heist sync: a client could set the host's level to nothing mid-game and crash the next drop-in, or pop a fake \"Custom Heist Alert\" download prompt. Logs to logs/guards.log.",
+	"description" : "Drops malformed network messages from other players that would crash the game (outfits with unknown masks or weapons, shotgun pushes on units that can't be pushed, teammate progress with unknown ids) and ignores heist and difficulty changes sent by anyone but the host, including BeardLib's fake \"Custom Heist Alert\" download prompt. Also fixes the endless loading screen when the host introduces a teammate before answering your join, and three vanilla crashes: a drill unjammed before it started on your side, a server list refresh with no menu open, and leaving after the host never answered your join. Local only; logs to logs/guards.log.",
 	"author" : "jpmercier",
-	"version" : "1.10",
+	"version" : "2.0.0",
 	"blt_version" : 2,
 	"color" : "0.9 0.5 0.2",
 	"hooks" : [
@@ -29,14 +29,6 @@
 		{
 			"hook_id" : "lib/units/props/timergui",
 			"script_path" : "lua/timer_jam.lua"
-		},
-		{
-			"hook_id" : "lib/network/base/clientnetworksession",
-			"script_path" : "lua/join_denied.lua"
-		},
-		{
-			"hook_id" : "lib/network/matchmaking/networkmatchmakingsteam",
-			"script_path" : "lua/lobby_join_reason.lua"
 		},
 		{
 			"hook_id" : "lib/network/base/handlers/connectionnetworkhandler",

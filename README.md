@@ -1,6 +1,6 @@
 # Network Crash Guards
 
-PAYDAY 2 SuperBLT mod. Drops malformed network messages from other players that would crash the game, ignores game settings changes from anyone but the host, and fixes a few vanilla join and leave bugs that leave the game stuck or crash it.
+PAYDAY 2 SuperBLT mod. Drops malformed network messages from other players that would crash the game, ignores game settings changes from anyone but the host, and fixes a few vanilla bugs that crash the game or leave it stuck on the loading screen.
 
 Client-side and local: nobody else needs the mod, and it never sends anything vanilla wouldn't.
 
@@ -24,36 +24,30 @@ Copy the `Network Crash Guards` folder into `PAYDAY 2/mods/`. Requires [SuperBLT
 
 When a message is dropped, a one-time local chat line ("Crash guard: Blocked a crashing ... from ...") shows per sender and kind. Nothing is sent to other players.
 
-### Join and leave fixes
+### Stuck loading screen
 
 | File | Vanilla problem | What the mod does |
 |---|---|---|
-| `lua/join_denied.lua` | `on_join_request_reply` only handles OK, FAILED_CONNECT, AUTH_FAILED and ALREADY_JOINED. For any other refusal (game started, lobby full, banned...) it clears the join callback and the 20 s timeout but never drops the host. No dialog, Cancel does nothing, and the game stays in the host's lobby until the link times out, so every other join fails with `EOS_Lobby_PresenceLobbyExists`. | Drops the host and passes the reason to the join callback, as `on_auth_request_received` already does, so the matching dialog shows and the lobby is left. |
-| `lua/lobby_join_reason.lua` | `join_server` shows "Failed joining game" for every non-success result of `Steam:join_lobby`. | Shows the real reason: lobby full, lobby no longer exists, not allowed in (kicked from that lobby), still in the previous lobby, or the error code. For "still in the previous lobby" the dialog offers **Join when it closes**: it leaves the old lobby again and retries the join quietly every 3 s for up to 90 s. Lobbies that list our own Epic account as host (they always time out after 20 s) are left at once. |
 | `lua/late_peer_link.lua` | A teammate introduced by the host (`peer_handshake`) only gets a connection if the host link's protocol is known, which `join_request_reply` sets. If the introduction arrives first, the teammate never gets a connection, and `is_ready_to_close` blocks both loading and leaving: endless loading screen. | When the join reply arrives, opens the missing connection the same way `peer_handshake` would have and sends `connection_established`, the same messages vanilla sends for every other teammate. |
+
+The join refusal and "Failed joining game" fixes that were here up to 1.10 moved to [Matchmaking Fixes](https://github.com/JP-mercier/payday2-matchmaking-fixes) in 2.0.0.
 
 ## Configuration
 
-Each option is a flag at the top of its file. All are on by default; set one to `false` for vanilla behavior.
+`NetworkCrashGuards.repair_late_peer_links` at the top of `lua/late_peer_link.lua` (default `true`). Set it to `false` to only log the stuck teammate.
 
-| Flag | File |
-|---|---|
-| `NetworkCrashGuards.handle_join_denials` | `lua/join_denied.lua` |
-| `NetworkCrashGuards.abort_self_host_joins` | `lua/lobby_join_reason.lua` |
-| `NetworkCrashGuards.repair_late_peer_links` | `lua/late_peer_link.lua` (off = only log the stuck teammate) |
-
-The crash guards have no switch: remove the matching hook from `mod.txt` to disable one.
+The guards have no switch: each one only acts on data that would crash the game. To disable one anyway, remove its hook from `mod.txt`.
 
 ## Logs
 
-Everything the mod drops or fixes is written to `logs/guards.log` in the mod folder (with the sender's name and Steam id), since the BLT log is overwritten on every game start. Delete it whenever you like.
+Everything the mod drops or fixes is written to `logs/guards.log` in the mod folder (with the sender's name and Steam id), since the BLT log is overwritten on every game start. Past 256 KB it starts over and the previous one is kept as `guards.old.log`.
 
 ## Limitations
 
 - Each guard covers one known crash. A different malformed message still crashes the game.
 - The guards stop crashes caused by bad data; they don't kick the sender.
 - Line numbers in crash reports don't match the decompiled source; the hooks target functions, not lines.
-- Not tested in game yet: the loot screen guard and the second lobby leave behind "Join when it closes" and the self-host abort.
+- The loot screen guard covers a case seen once and has not run in game yet.
 
 ## License
 
