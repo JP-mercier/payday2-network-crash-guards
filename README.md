@@ -1,6 +1,6 @@
 # Network Crash Guards
 
-PAYDAY 2 SuperBLT mod. Drops malformed network messages from other players that would crash the game, ignores game settings changes from anyone but the host, and fixes a few vanilla bugs that crash the game or leave it stuck on the loading screen.
+PAYDAY 2 SuperBLT mod. Blocks network messages from other players that would crash the game, ignores heist changes from anyone but the host, and fixes a few vanilla bugs that crash the game or leave it stuck on the loading screen.
 
 Client-side and local: nobody else needs the mod, and it never sends anything vanilla wouldn't.
 
@@ -14,15 +14,15 @@ Copy the `Network Crash Guards` folder into `PAYDAY 2/mods/`. Requires [SuperBLT
 
 | File | Vanilla problem | What the mod does |
 |---|---|---|
-| `lua/outfit.lua` | A peer's outfit string goes to the engine unchecked. Unknown or shifted mask/weapon ids crash with an access violation while the units load. | Parses the string like `BlackMarketManager:unpack_outfit_from_string` and drops it if a mask or weapon id is unknown. |
-| `lua/shotgun_push.lua` | `_do_shotgun_push` calls `unit:movement():get_action(1)` after only an `alive()` check, so a push on a player husk, turret or prop crashes. | Drops pushes on units without `get_action`. |
-| `lua/teammate_progress.lua` | `HUDManager:teammate_progress` indexes `tweak_data.interaction` / `tweak_data.equipments` without checks and needs a timer. | Drops messages with unknown ids or no timer. |
-| `lua/game_settings.lua` | `sync_game_settings` is host-to-client, but vanilla applies it from any peer. A client can set the host's level and difficulty to nil mid-game, and the next drop-in crashes the host natively. BeardLib's custom-heist sync on the mod chat channel has the same gap and shows a "Custom Heist Alert" download prompt with a heist and download source chosen by the sender ("No" disconnects). | Accepts `sync_game_settings`, `BeardLib_sync_game_settings`, `BeardLib_sync_stage_settings` and `BeardLib_lobby_sync_update_level_id` only from the host. |
+| `lua/outfit.lua` | `NetworkPeer:_reload_outfit` loads another player's outfit without checking its ids. An unknown mask material or pattern is indexed straight away (`tweak_data.blackmarket.materials[id].texture`); a weapon id gets `_npc` appended and an unknown one ends up in `Idstring(nil)`; an unknown mask crashes once it is shown. | Parses the string like vanilla (`unpack_outfit_from_string`, `mask_blueprint_from_outfit_string`) and drops it if the mask, mask material, mask pattern or a weapon is unknown. A weapon must exist and have its `_npc` twin, which every vanilla weapon has. BeardLib swaps custom items for vanilla ones before sending, so modded players' outfits pass. Mask colors aren't checked (vanilla doesn't index them there). |
+| `lua/shotgun_push.lua` | `_do_shotgun_push` calls `unit:movement():get_action(1)` on any unit with a movement extension, but only `CopMovement` (and classes built on it) has `get_action`. Player husks (`HuskPlayerMovement`) and turrets (`SentryGunMovement`) don't, so a push on another player or a turret crashes. | Drops pushes on units whose movement extension has no `get_action`. Props (no movement extension) are skipped by vanilla already. |
+| `lua/teammate_progress.lua` | `HUDManager:teammate_progress` indexes `tweak_data.interaction` (type 1) and `tweak_data.equipments` (type 2, when enabled) without checks and animates with the timer. | Drops messages with an unknown interaction or equipment id, or no timer. Other types only leave the text empty in vanilla and pass. |
+| `lua/game_settings.lua` | `sync_game_settings` and `sync_stage_settings` are host-to-client, but vanilla applies them from any player. A client can set the host's level to nil mid-game; when that happened in one of my games, the host crashed natively on the next drop-in. BeardLib's custom-heist sync on the mod chat channel has the same gap and shows a "Custom Heist Alert" download prompt with a heist and download source chosen by the sender ("No" disconnects). | Accepts `sync_game_settings`, `sync_stage_settings`, `BeardLib_sync_game_settings`, `BeardLib_sync_stage_settings` and `BeardLib_lobby_sync_update_level_id` only from the host. BeardLib passes the real sender to the vanilla handlers, so the host's custom-heist sync still goes through. |
 | `lua/timer_jam.lua` | `TimerGui:_set_jammed(false)` crashes on `math.floor(nil)` when the timer never started on our side (after a drop-in). | Runs vanilla with a stand-in time of 0 for the screen text; the unjam itself still goes through. |
-| `lua/server_list_refresh.lua` | The server list's `search_lobby` callback calls `active_menu().logic:refresh_node` with no nil check and stays registered, so a search finishing during a menu switch crashes. | Skips the list redraw when no menu is open; the search still finishes. |
+| `lua/server_list_refresh.lua` | The server list sets up two callbacks that use `active_menu()` with no nil check and stay registered: the lobby search result (`logic:refresh_node`) and the Steam players-online count (`renderer._node_gui_stack`). A result arriving during a menu switch crashes. | Skips the redraw when no menu is open; the search still finishes. |
 | `lua/lootscreen_peer_id.lua` | If the host never sends our `join_request_reply` but loads us in anyway, our peer id stays 0. Every leave rebuilds the loot screen, which indexes the panel for our peer id (1-4 only) and crashes. | Shows an out-of-range peer id as slot 1 on the loot screen. The real id is untouched. |
 
-When a message is dropped, a one-time local chat line ("Crash guard: Blocked a crashing ... from ...") shows per sender and kind. Nothing is sent to other players.
+When a message is blocked, a one-time local chat line shows per sender and kind ("Crash guard: Blocked a crashing outfit from ..." or "Blocked a heist change (only the host can change the heist) from ..."). Nothing is sent to other players.
 
 ### Stuck loading screen
 
@@ -36,11 +36,11 @@ The join refusal and "Failed joining game" fixes that were here up to 1.10 moved
 
 `NetworkCrashGuards.repair_late_peer_links` at the top of `lua/late_peer_link.lua` (default `true`). Set it to `false` to only log the stuck teammate.
 
-The guards have no switch: each one only acts on data that would crash the game. To disable one anyway, remove its hook from `mod.txt`.
+The guards have no switch. Each one acts only on data vanilla would crash on, except `game_settings.lua`, which blocks every heist change that doesn't come from the host (the host is the only player who sends them). To disable a guard anyway, remove its hook from `mod.txt`.
 
 ## Logs
 
-Everything the mod drops or fixes is written to `logs/guards.log` in the mod folder (with the sender's name and Steam id), since the BLT log is overwritten on every game start. Past 256 KB it starts over and the previous one is kept as `guards.old.log`.
+Everything the mod blocks or fixes is written to `logs/guards.log` in the mod folder (with the sender's name and Steam id), since the BLT log is overwritten on every game start. A player who keeps sending the same bad message gets 10 lines, then one line per 100 messages. Past 256 KB the log starts over and the previous one is kept as `guards.old.log`.
 
 ## Limitations
 

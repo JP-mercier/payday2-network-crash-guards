@@ -1,11 +1,12 @@
 dofile(ModPath .. "lua/common.lua")
 
--- sync_game_settings (job, level, difficulty) is a host-to-client message, but
--- vanilla applies it from any connected peer. BeardLib's "BeardLib_sync_game_settings"
--- chat-channel message feeds the same handler, also without a host check. A client
--- sending "x|x|x" sets the host's level and difficulty to nil mid-game; the next
--- drop-in then gets a join reply with no level and the host crashes natively while
--- flushing the queued messages to that peer (2026-11-19). Only accept it from the host.
+-- sync_game_settings (job, level, difficulty) and sync_stage_settings (level, stage) are
+-- host-to-client messages, but vanilla applies them from any connected player. A client
+-- sending a bad level sets the host's level to nil mid-game; in my game (2026-11-19) the
+-- host then crashed on the next drop-in, while sending the queued messages to the new
+-- player. BeardLib's custom-heist versions on the mod chat channel feed the same
+-- handlers, also without a host check. Only accept them from the host. BeardLib passes
+-- the real sender to these handlers, so the host's custom-heist sync still goes through.
 
 -- Returns why the sender may not change the game settings, or nil if it is our host.
 local function not_host_problem(peer)
@@ -33,6 +34,19 @@ function ConnectionNetworkHandler:sync_game_settings(job_index, level_id_index, 
 	return orig_sync_game_settings(self, job_index, level_id_index, difficulty_index, one_down, weekly_skirmish, sender)
 end
 
+local orig_sync_stage_settings = ConnectionNetworkHandler.sync_stage_settings
+function ConnectionNetworkHandler:sync_stage_settings(level_id_index, stage_num, alternative_stage, interupt_stage_level_id, sender)
+	local peer = self._verify_sender(sender)
+	local problem = not_host_problem(peer)
+	if problem then
+		NetworkCrashGuards.report_peer(peer, "game settings change", string.format("%s | stage settings: level=%s stage=%s",
+			problem, tostring(level_id_index), tostring(stage_num)))
+		return
+	end
+
+	return orig_sync_stage_settings(self, level_id_index, stage_num, alternative_stage, interupt_stage_level_id, sender)
+end
+
 -- BeardLib's own custom-heist sync messages arrive on the mod chat channel. Its
 -- game-settings receiver opens the "Custom Heist Alert" download dialog BEFORE it
 -- reaches the handler above, with a heist name, GitHub/ModWorkshop id and provider
@@ -53,7 +67,9 @@ if NetworkHelper and not NetworkCrashGuards.mod_message_filter then
 		if HOST_ONLY_MOD_MESSAGES[id] then
 			local session = managers.network and managers.network:session()
 			local peer = session and session:peer(sender)
-			local problem = not_host_problem(peer)
+			-- BeardLib opens its dialog before it looks the sender up, so an unknown sender
+			-- is dropped too.
+			local problem = session and not peer and "unknown sender" or not_host_problem(peer)
 			if problem then
 				local shown = tostring(data):gsub("%s+", " ")
 				if #shown > 200 then

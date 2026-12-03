@@ -2,7 +2,8 @@ dofile(ModPath .. "lua/common.lua")
 
 -- Vanilla HUDManager:teammate_progress indexes tweak_data.interaction[id] (type 1)
 -- and tweak_data.equipments[id] (type 2) without checking them, and animates the
--- progress circle with the timer, so an unknown id or a missing timer crashes.
+-- progress circle with the timer, so an unknown id or a missing timer crashes. Other
+-- types only leave the text empty in vanilla, so they are let through.
 local function progress_problem(type_index, enabled, tweak_data_id, timer)
 	if type_index == 1 then
 		if type(tweak_data.interaction[tweak_data_id]) ~= "table" then
@@ -12,8 +13,6 @@ local function progress_problem(type_index, enabled, tweak_data_id, timer)
 		if enabled and type(tweak_data.equipments[tweak_data_id]) ~= "table" then
 			return "unknown equipment " .. tostring(tweak_data_id)
 		end
-	elseif type_index ~= 3 then
-		return "unknown type " .. tostring(type_index)
 	end
 
 	if enabled and type(timer) ~= "number" then

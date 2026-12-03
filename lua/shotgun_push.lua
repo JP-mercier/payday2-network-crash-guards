@@ -1,7 +1,9 @@
 dofile(ModPath .. "lua/common.lua")
 
--- Vanilla _do_shotgun_push calls unit:movement():get_action(1) after only an
--- alive() check, so a push for a player husk, turret or prop crashes the client.
+-- Vanilla _do_shotgun_push calls unit:movement():get_action(1) when the unit has a
+-- movement extension, but only CopMovement has get_action, so a push for another player or a
+-- turret crashes the client. Units with no movement extension (props) are skipped by
+-- vanilla and let through.
 local function describe_unit(unit)
 	local base = unit:base()
 	local tweak = base and base._tweak_table
