@@ -26,6 +26,19 @@ function NetworkCrashGuards.append_log(line)
 		pcall(rotate_log)
 	end
 	local file = io.open(NetworkCrashGuards.log_path, "a")
+	if not file and not NetworkCrashGuards.log_dir_made then
+		-- Fresh install: the logs folder doesn't exist yet and io.open can't create it.
+		NetworkCrashGuards.log_dir_made = true
+		local dir = NetworkCrashGuards.log_path:match("^(.*)/[^/]*$")
+		local blt_file = rawget(_G, "file")
+		local sysfs = rawget(_G, "SystemFS")
+		if dir and blt_file and blt_file.CreateDirectory then
+			pcall(blt_file.CreateDirectory, dir)
+		elseif dir and sysfs and sysfs.make_dir then
+			pcall(sysfs.make_dir, sysfs, dir)
+		end
+		file = io.open(NetworkCrashGuards.log_path, "a")
+	end
 	if file then
 		file:write(os.date("%Y-%m-%d %H:%M:%S  ") .. line .. "\n")
 		file:close()
