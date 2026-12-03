@@ -48,10 +48,11 @@ function ConnectionNetworkHandler:sync_stage_settings(level_id_index, stage_num,
 end
 
 -- BeardLib's own custom-heist sync messages arrive on the mod chat channel. Its
--- game-settings receiver opens the "Custom Heist Alert" download dialog BEFORE it
--- reaches the handler above, with a heist name, GitHub/ModWorkshop id and provider
--- all chosen by the sender: "Yes" downloads and installs that archive as a map mod,
--- "No" or a failed download disconnects us (as host: ends the lobby). These three
+-- game-settings receiver opens the "Custom Heist Alert" download dialog, with a heist
+-- name, GitHub/ModWorkshop id and provider all chosen by the sender: "Yes" downloads and
+-- installs that archive as a map mod, "No" or a failed download disconnects us (as host:
+-- ends the lobby). It doesn't wait for the answer: the same handler then applies the
+-- settings (continue_sync), which for a fake heist sets our level to nil. These three
 -- messages are only ever sent by the host, so drop them from anyone else.
 local HOST_ONLY_MOD_MESSAGES = {
 	BeardLib_sync_game_settings = true,
