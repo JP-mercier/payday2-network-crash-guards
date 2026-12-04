@@ -30,7 +30,7 @@ When a message is blocked, a one-time local chat line shows per sender and kind 
 |---|---|---|
 | `lua/late_peer_link.lua` | A teammate introduced by the host (`peer_handshake`) only gets a connection if the host link's protocol is known, which `join_request_reply` sets. If the introduction arrives first, the teammate never gets a connection, and `is_ready_to_close` blocks both loading and leaving: endless loading screen. | When the join reply arrives, opens the missing connection the same way `peer_handshake` would have and sends `connection_established`, the same messages vanilla sends for every other teammate. |
 
-The join refusal and "Failed joining game" fixes that were here up to 1.10 moved to [Matchmaking Fixes](https://github.com/JP-mercier/payday2-matchmaking-fixes) in 2.0.0.
+The join refusal and "Failed joining game" fixes that were here up to 1.10 moved to [Lobby & Join Fixes](https://github.com/JP-mercier/payday2-lobby-join-fixes) (formerly Matchmaking Fixes) in 2.0.0.
 
 ## Configuration
 
