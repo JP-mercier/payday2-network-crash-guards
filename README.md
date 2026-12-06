@@ -8,6 +8,8 @@ Client-side and local: nobody else needs the mod, and it never sends anything va
 
 Copy the `Network Crash Guards` folder into `PAYDAY 2/mods/`. Requires [SuperBLT](https://superblt.znix.xyz/).
 
+Also on ModWorkshop: https://modworkshop.net/mod/60291
+
 ## What it does
 
 ### Crash guards
